@@ -13,6 +13,6 @@ object SklandCloudConfigAdapter {
     fun readCsv(source: String): List<PlatformCsvAccount> =
         PlatformAccountsCsvAdapter.parse(source, setOf(AccountStore.SKLAND))
 
-    fun encodeCsv(accounts: List<PlatformCsvAccount>): String =
-        PlatformAccountsCsvAdapter.encode(accounts, setOf(AccountStore.SKLAND))
+    fun encodeCsv(accounts: List<PlatformCsvAccount>, requireDeviceIdentity: Boolean = false): String =
+        PlatformAccountsCsvAdapter.encode(accounts, setOf(AccountStore.SKLAND), requireDeviceIdentity)
 }
