@@ -58,6 +58,9 @@ jobs:
           unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'device_request_context.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'account_csv_schema.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'device_request_context.py'
+          unzip -p app/src/main/assets/cloud/hoyolab.zip accounts_csv.py | grep -q 'account_device_context'
+          unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'platform_user_agent_context'
+          unzip -p app/src/main/assets/cloud/skland.zip device_request_context.py | grep -q 'model_pattern'
           if unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -E '(^|/)(main_multi[.]py|config[.]yaml|config[.]yaml[.]example)$'; then
             echo 'Embedded HoYoLAB package contains legacy YAML configuration'
             exit 1
