@@ -56,8 +56,10 @@ jobs:
           unzip -t app/src/main/assets/cloud/skland.zip >/dev/null
           unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'account_csv_schema.py'
           unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'device_request_context.py'
+          unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'checkin_logging.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'account_csv_schema.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'device_request_context.py'
+          unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'checkin_logging.py'
           unzip -p app/src/main/assets/cloud/hoyolab.zip account_csv_schema.py | grep -q 'def validate_device_identity'
           unzip -p app/src/main/assets/cloud/skland.zip account_csv_schema.py | grep -q 'def validate_device_identity'
           unzip -p app/src/main/assets/cloud/hoyolab.zip device_request_context.py | grep -q 'CSV 手机型号未能写入'
@@ -66,6 +68,8 @@ jobs:
           unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'validate_device_identity(row'
           unzip -p app/src/main/assets/cloud/hoyolab.zip accounts_csv.py | grep -q 'account_device_context'
           unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'platform_user_agent_context'
+          unzip -p app/src/main/assets/cloud/hoyolab.zip hoyolab_result_logs.py | grep -q 'emit_account_result'
+          unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'emit_run_summary'
           unzip -p app/src/main/assets/cloud/skland.zip device_request_context.py | grep -q '_rewrite_android_user_agent'
           if unzip -p app/src/main/assets/cloud/hoyolab.zip setting.py config.py mihoyobbs.py 2>/dev/null | grep -q 'Unspecified Device'; then
             echo 'Embedded HoYoLAB game client still contains a default phone placeholder'
