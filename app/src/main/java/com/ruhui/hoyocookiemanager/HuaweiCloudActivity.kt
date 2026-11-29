@@ -709,21 +709,40 @@ open class HuaweiCloudActivity : Activity() {
                     line.contains("already checked in", true) || line.contains("already signed in", true) ||
                     line.contains("already claimed", true)
 
+                fun isRewardResult(line: String): Boolean =
+                    line.contains("今天获得的奖励") || line.contains("今日获得的奖励") ||
+                    line.contains("获得的奖励") || line.contains("领取奖励成功") ||
+                    line.contains("奖励领取成功") || line.contains("reward received", true) ||
+                    line.contains("rewards obtained", true)
+
                 fun isOutcome(line: String): Boolean =
                     line.contains("签到成功") || line.contains("签到完成") || isAlreadyCheckedIn(line) ||
-                    line.contains("签到失败") ||
+                    line.contains("签到失败") || isRewardResult(line) ||
                     line.contains("check-in success", true) || line.contains("checkin success", true) ||
                     line.contains("check-in failed", true) || line.contains("checkin failed", true)
 
                 fun outcome(line: String): String = when {
                     isAlreadyCheckedIn(line) || line.contains("签到成功") || line.contains("签到完成") ||
+                        isRewardResult(line) ||
                         line.contains("check-in success", true) || line.contains("checkin success", true) -> "success"
                     line.contains("签到失败") || line.contains("check-in failed", true) ||
                         line.contains("checkin failed", true) -> "failed"
                     else -> "unknown"
                 }
 
-                fun gameLogLines(displayName: String, aliases: List<String>, source: List<String>): List<String> {
+                fun gameLogLines(
+                    accountId: String,
+                    gameKey: String,
+                    displayName: String,
+                    aliases: List<String>,
+                    source: List<String>
+                ): List<String> {
+                    // New structured records are authoritative and independent of localized labels.
+                    val structured = source.filter {
+                        it.contains("[签到结果][account_id=$accountId][game=$gameKey]")
+                    }
+                    if (structured.isNotEmpty()) return structured
+                    // Compatibility with older cloud packages that emitted display-name tags.
                     val tagged = source.filter { it.contains("[签到结果][$displayName]") }
                     if (tagged.isNotEmpty()) return tagged
                     val searchTerms = (listOf(displayName) + aliases).distinct()
@@ -766,21 +785,29 @@ open class HuaweiCloudActivity : Activity() {
                     // This account receives logs from exactly one platform-bound function.
                     val platformLogs = logResults.getValue(platform)!!.logs
                     for (account in platformAccounts) {
-                        val matched = if (platformAccounts.size == 1) platformLogs else {
-                            val ids = listOfNotNull(account.id, account.platformUserId, account.name)
-                                .map { it.trim() }.filter { it.length >= 3 }
-                            platformLogs.filter { line -> ids.any { id ->
-                                if (id == account.name) line.contains(id, true)
-                                else Regex("(?<![A-Za-z0-9])${Regex.escape(id)}(?![A-Za-z0-9])", RegexOption.IGNORE_CASE)
-                                    .containsMatchIn(line)
-                            } }
+                        val accountTaggedLogs = platformLogs.filter {
+                            it.contains("[签到结果][account_id=${account.id}]")
+                        }
+                        val matched = when {
+                            accountTaggedLogs.isNotEmpty() -> accountTaggedLogs
+                            platformAccounts.size == 1 -> platformLogs
+                            else -> {
+                                val ids = listOfNotNull(account.id, account.platformUserId, account.name)
+                                    .map { it.trim() }.filter { it.length >= 3 }
+                                platformLogs.filter { line -> ids.any { id ->
+                                    if (id == account.name) line.contains(id, true)
+                                    else Regex("(?<![A-Za-z0-9])${Regex.escape(id)}(?![A-Za-z0-9])", RegexOption.IGNORE_CASE)
+                                        .containsMatchIn(line)
+                                } }
+                            }
                         }
                         val accountFailureLine = matched.firstOrNull {
-                            it.contains("[签到结果][其他]") || it.contains("[账号异常]")
+                            it.contains("[签到结果][account_id=${account.id}][其他]") ||
+                                it.contains("[签到结果][其他]") || it.contains("[账号异常]")
                         }
                         val perGame = linkedMapOf<String, String>()
                         for (game in account.games) {
-                            val lines = gameLogLines(GameCatalog.label(game), GameCatalog.aliases(game), matched)
+                            val lines = gameLogLines(account.id, game, GameCatalog.label(game), GameCatalog.aliases(game), matched)
                             perGame[game] = lines.firstOrNull(::isOutcome)?.let(::outcome)
                                 ?: accountFailureLine?.let(::outcome)
                                 ?: "unknown"
@@ -795,7 +822,7 @@ open class HuaweiCloudActivity : Activity() {
                         statuses[account.id] = accountStatus
                         val gameDetails = JSONObject()
                         for (game in account.games) {
-                            val lines = gameLogLines(GameCatalog.label(game), GameCatalog.aliases(game), matched)
+                            val lines = gameLogLines(account.id, game, GameCatalog.label(game), GameCatalog.aliases(game), matched)
                             val outcomeLine = lines.firstOrNull(::isOutcome)
                             gameDetails.put(game, JSONObject()
                                 .put("status", when (perGame[game]) {
