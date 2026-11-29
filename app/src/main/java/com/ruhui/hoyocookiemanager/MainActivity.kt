@@ -49,7 +49,6 @@ class MainActivity : HuaweiCloudActivity() {
     private lateinit var loginAssetLoader: WebViewAssetLoader
     private var loginStatusPageReady = false
     private var popupWebView: WebView? = null
-    private var cookieValue = ""
     private var detectedGameServer: String? = null
     private var activeAccountId: String? = null
     private var activePlatform: String? = null
@@ -451,7 +450,6 @@ class MainActivity : HuaweiCloudActivity() {
 
     private fun refreshFromWebView(showToast: Boolean = false) {
         val found = readCookieSnapshot()
-        cookieValue = found
         // Platform adapters distinguish authentication credentials from ordinary account IDs.
         val cnAdapter = requireNotNull(PlatformCredentialAdapters.forPlatform(AccountStore.MIYOUSHE_CN))
         val osAdapter = requireNotNull(PlatformCredentialAdapters.forPlatform(AccountStore.HOYOLAB))
