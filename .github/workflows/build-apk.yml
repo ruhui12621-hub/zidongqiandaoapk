@@ -54,6 +54,134 @@ jobs:
           curl -fL --retry 5 --retry-all-errors --retry-delay 2 -H "Authorization: Bearer $GH_TOKEN" "$skland_url" -o app/src/main/assets/cloud/skland.zip
           unzip -t app/src/main/assets/cloud/hoyolab.zip >/dev/null
           unzip -t app/src/main/assets/cloud/skland.zip >/dev/null
+          unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'account_csv_schema.py'
+          unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'device_request_context.py'
+          unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'account_csv_schema.py'
+          unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'device_request_context.py'
+          if unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -E '(^|/)(main_multi[.]py|config[.]yaml|config[.]yaml[.]example)          jq -r '"release_tag=" + .tag_name + "\\nrelease_commit=" + .target_commitish + "\\npublished_at=" + .published_at' <<< "$release_json" > app/src/main/assets/cloud/manifest.txt
+          echo "Embedded cloud-function package manifest:"
+          cat app/src/main/assets/cloud/manifest.txt
+          ls -lh app/src/main/assets/cloud/
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+      - name: Verify embedded cloud-function ZIPs and React assets
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/hoyolab.zip'
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/skland.zip'
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/manifest.txt'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/index.html'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/login-status.html'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/skland-status.html'
+          unzip -Z1 "$apk" | grep -E '^assets/ui/static/.*\.js$'
+          unzip -Z1 "$apk" | grep -E '^assets/ui/static/.*\.css$'
+          echo "Verified: cloud-function packages and all React pages are embedded in the APK."
+
+      - name: Upload APK for direct download
+        id: upload-apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: HoyoCookieManager-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish latest APK to GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-latest
+          name: 最新构建（Debug APK）
+          body: |
+            这是 main 分支最近一次成功构建的 APK。
+            每次成功构建都会替换本 Release 中的 app-debug.apk。
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: true
+
+      - name: Add prominent APK download link
+        if: success()
+        env:
+          ARTIFACT_URL: ${{ steps.upload-apk.outputs.artifact-url }}
+        run: |
+          {
+            echo "## APK 下载"
+            echo
+            echo "[**⬇ 点击下载 APK（GitHub Actions）**]($ARTIFACT_URL)"
+            echo
+            echo "下载内容为 GitHub Artifact ZIP，解压后得到 `app-debug.apk`。"
+          } >> "$GITHUB_STEP_SUMMARY"
+; then
+            echo 'Embedded HoYoLAB package contains legacy YAML configuration'
+            exit 1
+          fi
+          if unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -E '(^|/)(INPUT_HYPERGRYPH_ACCOUNTS[.]json|INPUT_HYPERGRYPH_TOKEN[.]txt|TOKEN[.]txt)          jq -r '"release_tag=" + .tag_name + "\\nrelease_commit=" + .target_commitish + "\\npublished_at=" + .published_at' <<< "$release_json" > app/src/main/assets/cloud/manifest.txt
+          echo "Embedded cloud-function package manifest:"
+          cat app/src/main/assets/cloud/manifest.txt
+          ls -lh app/src/main/assets/cloud/
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+      - name: Verify embedded cloud-function ZIPs and React assets
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/hoyolab.zip'
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/skland.zip'
+          unzip -Z1 "$apk" | grep -Fx 'assets/cloud/manifest.txt'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/index.html'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/login-status.html'
+          unzip -Z1 "$apk" | grep -Fx 'assets/ui/skland-status.html'
+          unzip -Z1 "$apk" | grep -E '^assets/ui/static/.*\.js$'
+          unzip -Z1 "$apk" | grep -E '^assets/ui/static/.*\.css$'
+          echo "Verified: cloud-function packages and all React pages are embedded in the APK."
+
+      - name: Upload APK for direct download
+        id: upload-apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: HoyoCookieManager-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish latest APK to GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-latest
+          name: 最新构建（Debug APK）
+          body: |
+            这是 main 分支最近一次成功构建的 APK。
+            每次成功构建都会替换本 Release 中的 app-debug.apk。
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: true
+
+      - name: Add prominent APK download link
+        if: success()
+        env:
+          ARTIFACT_URL: ${{ steps.upload-apk.outputs.artifact-url }}
+        run: |
+          {
+            echo "## APK 下载"
+            echo
+            echo "[**⬇ 点击下载 APK（GitHub Actions）**]($ARTIFACT_URL)"
+            echo
+            echo "下载内容为 GitHub Artifact ZIP，解压后得到 `app-debug.apk`。"
+          } >> "$GITHUB_STEP_SUMMARY"
+; then
+            echo 'Embedded Skland package contains legacy account files'
+            exit 1
+          fi
+          if unzip -p app/src/main/assets/cloud/skland.zip skyland.py | grep -E 'token_save_name|init_token|input_for_token'; then
+            echo 'Embedded Skland package contains legacy token-file loader code'
+            exit 1
+          fi
           jq -r '"release_tag=" + .tag_name + "\\nrelease_commit=" + .target_commitish + "\\npublished_at=" + .published_at' <<< "$release_json" > app/src/main/assets/cloud/manifest.txt
           echo "Embedded cloud-function package manifest:"
           cat app/src/main/assets/cloud/manifest.txt
