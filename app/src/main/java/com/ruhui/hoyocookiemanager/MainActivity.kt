@@ -50,7 +50,6 @@ class MainActivity : HuaweiCloudActivity() {
     private var loginStatusPageReady = false
     private var popupWebView: WebView? = null
     private var cookieValue = ""
-    private var yamlValue = ""
     private var detectedGameServer: String? = null
     private var activeAccountId: String? = null
     private var activePlatform: String? = null
@@ -419,11 +418,9 @@ class MainActivity : HuaweiCloudActivity() {
         val server = HuaweiCloudSession.pendingHoyoCookieServer
         val cachedPlatform = if (server == "cn") AccountStore.MIYOUSHE_CN else AccountStore.HOYOLAB
         if (activePlatform != null && activePlatform != cachedPlatform) return
-        cookieValue = cached
         detectedGameServer = server
         HuaweiCloudSession.pendingHoyoCookieAccountId
             .takeIf { it.isNotBlank() }?.let { activeAccountId = it }
-        yamlValue = makeYaml(cached, server)
         statusText = "Cookie 状态：已获取（${if (server == "cn") "国服" else "国际服"}）"
         detailsText = "已保留本次应用运行期间最新获取的 Cookie。"
     }
@@ -516,7 +513,6 @@ class MainActivity : HuaweiCloudActivity() {
             DeviceInfoProvider.bind(account.id, loginDeviceInfo)
 
             val server = detectedGameServer!!
-            yamlValue = makeYaml(found, server)
             statusText = "Cookie 状态：已获取（${if (server == "cn") "国服" else "国际服"}）"
             detailsText = "已自动识别服务器，更新时只会写入对应服务器配置。"
             HuaweiCloudSession.pendingHoyoCookie = found
@@ -541,8 +537,6 @@ class MainActivity : HuaweiCloudActivity() {
             if (HuaweiCloudSession.pendingHoyoCookie.isNotBlank()) {
                 restorePendingCookieSession()
             } else {
-                cookieValue = ""
-                yamlValue = ""
                 detectedGameServer = null
                 statusText = "Cookie 状态：未获取"
                 detailsText = if (found.isBlank()) {
@@ -587,67 +581,6 @@ class MainActivity : HuaweiCloudActivity() {
             else webDiagnostics.takeLast(12).forEach { append("\\n• "); append(it) }
         }
 
-    private fun makeYaml(cookie: String, server: String): String {
-        var yaml = assets.open("config-template.yaml").bufferedReader().use { it.readText() }
-        val escaped = cookie.replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "")
-        yaml = yaml.replace("__HOYOLAB_COOKIE__", escaped)
-
-        if (server == "cn") {
-            val cookieFields = cookie.split(';').mapNotNull { part ->
-                val key = part.trim().substringBefore('=')
-                val value = part.trim().substringAfter('=', "")
-                if (key.isBlank() || value.isBlank()) null else key to value
-            }.toMap()
-            fun yamlValue(value: String): String = "'" + value.replace("'", "''") + "'"
-            val stuid = cookieFields["stuid"] ?: cookieFields["ltuid"] ?: ""
-            val stoken = cookieFields["stoken"] ?: cookieFields["stoken_v2"] ?: ""
-            val mid = cookieFields["mid"] ?: cookieFields["account_mid_v2"] ?: cookieFields["account_mid"] ?: ""
-            if (stuid.isNotBlank()) yaml = yaml.replace("  stuid: ''", "  stuid: " + yamlValue(stuid))
-            if (stoken.isNotBlank()) yaml = yaml.replace("  stoken: ''", "  stoken: " + yamlValue(stoken))
-            if (mid.isNotBlank()) yaml = yaml.replace("  mid: ''", "  mid: " + yamlValue(mid))
-        }
-
-        val platform = if (server == "cn") AccountStore.MIYOUSHE_CN else AccountStore.HOYOLAB
-        val registry = AccountStore(this)
-        val selected = activeAccountId?.let { registry.find(it)?.games } ?: setOf("zzz")
-        val gamesStart = yaml.indexOf("games:\n")
-        val cloudStart = yaml.indexOf("\ncloud_games:", gamesStart + 1)
-        if (gamesStart >= 0 && cloudStart > gamesStart) {
-            var gamesSection = yaml.substring(gamesStart, cloudStart)
-            gamesSection = gamesSection.replace("  cn:\n    enable: false", "  cn:\n    enable: " + (server == "cn"))
-            gamesSection = gamesSection.replace("  os:\n    enable: true", "  os:\n    enable: " + (server == "os"))
-            yaml = yaml.substring(0, gamesStart) + gamesSection + yaml.substring(cloudStart)
-        }
-
-        val supported = mapOf(
-            "cn" to listOf("genshin", "honkai2", "honkai3rd", "tears_of_themis", "honkai_sr", "zzz"),
-            "os" to listOf("genshin", "honkai3rd", "tears_of_themis", "honkai_sr", "zzz")
-        )
-        for (regionKey in listOf("cn", "os")) {
-            val regionStart = yaml.indexOf("\n  " + regionKey + ":")
-            if (regionStart < 0) continue
-            val nextRegion = if (regionKey == "cn") yaml.indexOf("\n  os:", regionStart + 1) else yaml.indexOf("\ncloud_games:", regionStart + 1)
-            val sectionEnd = if (nextRegion >= 0) nextRegion else yaml.length
-            var section = yaml.substring(regionStart, sectionEnd)
-            for (game in supported.getValue(regionKey)) {
-                val gameStart = Regex("(?m)^    " + Regex.escape(game) + ":\\s*$").find(section)?.range?.first ?: continue
-                val afterStart = section.indexOf("\n", gameStart).let { if (it < 0) section.length else it + 1 }
-                val nextGame = Regex("(?m)^    [a-z0-9_]+:\\s*$").find(section, afterStart)?.range?.first
-                val gameEnd = nextGame ?: section.length
-                val block = section.substring(gameStart, gameEnd)
-                val enabled = regionKey == server && selected.contains(game)
-                val changed = Regex("(?m)^      checkin: (true|false)").replaceFirst(
-                    block, "      checkin: " + enabled.toString()
-                )
-                section = section.substring(0, gameStart) + changed + section.substring(gameEnd)
-            }
-            yaml = yaml.substring(0, regionStart) + section + yaml.substring(sectionEnd)
-        }
-        return yaml
-    }
-
     private fun copy(value: String, label: String) {
         if (value.isBlank()) {
             toast("请先登录并获取 Cookie")
@@ -664,8 +597,6 @@ class MainActivity : HuaweiCloudActivity() {
         val manager = sessionCookieManager ?: return
         manager.removeAllCookies {
             manager.flush()
-            cookieValue = ""
-            yamlValue = ""
             popupWebView?.let { popup ->
                 (popup.parent as? ViewGroup)?.removeView(popup)
                 popup.stopLoading()
