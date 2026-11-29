@@ -802,8 +802,9 @@ open class HuaweiCloudActivity : Activity() {
                             }
                         }
                         val accountFailureLine = matched.firstOrNull {
-                            it.contains("[签到结果][account_id=${account.id}][其他]") ||
-                                it.contains("[签到结果][其他]") || it.contains("[账号异常]")
+                            (it.contains("[签到结果][account_id=${account.id}][其他]") ||
+                                it.contains("[签到结果][其他]") || it.contains("[账号异常]")) &&
+                                !isRewardResult(it)
                         }
                         val perGame = linkedMapOf<String, String>()
                         for (game in account.games) {
