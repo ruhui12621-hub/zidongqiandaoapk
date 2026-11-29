@@ -991,7 +991,7 @@ open class HuaweiCloudActivity : Activity() {
                         appInstallId = deviceInfo?.appInstallId ?: old?.appInstallId.orEmpty()
                     )
                 }
-                val csvText = PlatformAccountsCsvAdapter.encode(csvAccounts, setOf(AccountStore.SKLAND))
+                val csvText = PlatformAccountsCsvAdapter.encode(csvAccounts, setOf(AccountStore.SKLAND), requireDeviceIdentity = true)
                 val tokenCount = csvAccounts.size
                 logSklandDeployStep("CSV 校验完成：共 " + tokenCount + " 个账号；当前账号启用 " + selectedGames.size + " 款游戏。未输出 Token 原文。", true)
 
@@ -1196,7 +1196,7 @@ open class HuaweiCloudActivity : Activity() {
                         appInstallId = deviceInfo?.appInstallId ?: old?.appInstallId.orEmpty()
                     )
                 }
-                val csvText = PlatformAccountsCsvAdapter.encode(csvAccounts, allowedPlatforms)
+                val csvText = PlatformAccountsCsvAdapter.encode(csvAccounts, allowedPlatforms, requireDeviceIdentity = true)
                 logAccountDeployStep(accountId, "CSV 校验完成：共 " + csvAccounts.size +
                     " 个账号；当前账号启用 " + selectedGames.size + " 款游戏。未输出 Cookie 原文。", true)
                 val archive = replaceZip(packaged, "config/accounts.csv", csvText, allowCreate = true)
