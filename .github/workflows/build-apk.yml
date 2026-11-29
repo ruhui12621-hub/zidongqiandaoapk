@@ -58,7 +58,19 @@ jobs:
           unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -Fx 'device_request_context.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'account_csv_schema.py'
           unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -Fx 'device_request_context.py'
-          if unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -E '(^|/)(main_multi[.]py|config[.]yaml|config[.]yaml[.]example)          jq -r '"release_tag=" + .tag_name + "\\nrelease_commit=" + .target_commitish + "\\npublished_at=" + .published_at' <<< "$release_json" > app/src/main/assets/cloud/manifest.txt
+          if unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -E '(^|/)(main_multi[.]py|config[.]yaml|config[.]yaml[.]example)$'; then
+            echo 'Embedded HoYoLAB package contains legacy YAML configuration'
+            exit 1
+          fi
+          if unzip -Z1 app/src/main/assets/cloud/skland.zip | grep -E '(^|/)(INPUT_HYPERGRYPH_ACCOUNTS[.]json|INPUT_HYPERGRYPH_TOKEN[.]txt|TOKEN[.]txt)$'; then
+            echo 'Embedded Skland package contains legacy account files'
+            exit 1
+          fi
+          if unzip -p app/src/main/assets/cloud/skland.zip skyland.py | grep -E 'token_save_name|init_token|input_for_token'; then
+            echo 'Embedded Skland package contains legacy token-file loader code'
+            exit 1
+          fi
+          jq -r '"release_tag=" + .tag_name + "\\nrelease_commit=" + .target_commitish + "\\npublished_at=" + .published_at' <<< "$release_json" > app/src/main/assets/cloud/manifest.txt
           echo "Embedded cloud-function package manifest:"
           cat app/src/main/assets/cloud/manifest.txt
           ls -lh app/src/main/assets/cloud/
