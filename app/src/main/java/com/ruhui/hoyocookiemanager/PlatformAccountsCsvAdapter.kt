@@ -34,6 +34,8 @@ object PlatformAccountsCsvAdapter {
         "android_sdk", "device_fingerprint", "app_install_id"
     )
 
+    private val legacyHeader = header.take(12)
+
     private val allowedGames = mapOf(
         AccountStore.HOYOLAB to setOf("genshin", "honkai3rd", "tears_of_themis", "honkai_sr", "zzz"),
         AccountStore.MIYOUSHE_CN to setOf("genshin", "honkai2", "honkai3rd", "tears_of_themis", "honkai_sr", "zzz"),
@@ -45,10 +47,10 @@ object PlatformAccountsCsvAdapter {
             "accounts.csv 超过 2 MB。"
         }
         val records = parseRecords(source.removePrefix("\uFEFF"))
-        require(records.isNotEmpty() && records.first() == header) {
+        require(records.isNotEmpty() && (records.first() == header || records.first() == legacyHeader)) {
             "accounts.csv 表头不匹配，拒绝读取。"
         }
-        val inputHeader = header
+        val inputHeader = records.first()
         val rows = records.drop(1).filter { row -> row.any { it.isNotEmpty() } }
         require(rows.size <= 100) { "accounts.csv 最多支持 100 个账号。" }
         val parsed = rows.mapIndexed { index, cells ->
@@ -82,13 +84,13 @@ object PlatformAccountsCsvAdapter {
                 games = values.getValue("games").split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 enabled = enabledValue == "true" || enabledValue == "1",
                 remark = values.getValue("remark"),
-                deviceManufacturer = values.getValue("device_manufacturer"),
-                deviceModel = values.getValue("device_model"),
-                deviceCode = values.getValue("device_code"),
-                androidVersion = values.getValue("android_version"),
-                androidSdk = values.getValue("android_sdk"),
-                deviceFingerprint = values.getValue("device_fingerprint"),
-                appInstallId = values.getValue("app_install_id")
+                deviceManufacturer = values["device_manufacturer"].orEmpty(),
+                deviceModel = values["device_model"].orEmpty(),
+                deviceCode = values["device_code"].orEmpty(),
+                androidVersion = values["android_version"].orEmpty(),
+                androidSdk = values["android_sdk"].orEmpty(),
+                deviceFingerprint = values["device_fingerprint"].orEmpty(),
+                appInstallId = values["app_install_id"].orEmpty()
             )
         }
         validate(parsed, allowedPlatforms)
