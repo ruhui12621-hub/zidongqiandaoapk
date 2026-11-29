@@ -97,8 +97,12 @@ object PlatformAccountsCsvAdapter {
         return parsed
     }
 
-    fun encode(accounts: List<PlatformCsvAccount>, allowedPlatforms: Set<String>? = null): String {
-        validate(accounts, allowedPlatforms, requireDeviceIdentity = true)
+    fun encode(
+        accounts: List<PlatformCsvAccount>,
+        allowedPlatforms: Set<String>? = null,
+        requireDeviceIdentity: Boolean = false
+    ): String {
+        validate(accounts, allowedPlatforms, requireDeviceIdentity)
         return buildString {
             append(header.joinToString(",") { encodeCell(it) }).append("\r\n")
             accounts.forEach { row ->
