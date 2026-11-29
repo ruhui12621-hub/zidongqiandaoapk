@@ -66,7 +66,15 @@ jobs:
           unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'validate_device_identity(row'
           unzip -p app/src/main/assets/cloud/hoyolab.zip accounts_csv.py | grep -q 'account_device_context'
           unzip -p app/src/main/assets/cloud/skland.zip skland_entry.py | grep -q 'platform_user_agent_context'
-          unzip -p app/src/main/assets/cloud/skland.zip device_request_context.py | grep -q 'model_pattern'
+          unzip -p app/src/main/assets/cloud/skland.zip device_request_context.py | grep -q '_rewrite_android_user_agent'
+          if unzip -p app/src/main/assets/cloud/hoyolab.zip setting.py config.py mihoyobbs.py 2>/dev/null | grep -q 'Unspecified Device'; then
+            echo 'Embedded HoYoLAB game client still contains a default phone placeholder'
+            exit 1
+          fi
+          if unzip -p app/src/main/assets/cloud/skland.zip skyland.py | grep -q 'SM-A5560'; then
+            echo 'Embedded Skland game client still contains a default phone model'
+            exit 1
+          fi
           if unzip -Z1 app/src/main/assets/cloud/hoyolab.zip | grep -E '(^|/)(main_multi[.]py|config[.]yaml|config[.]yaml[.]example)$'; then
             echo 'Embedded HoYoLAB package contains legacy YAML configuration'
             exit 1
