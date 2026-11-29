@@ -98,7 +98,7 @@ object PlatformAccountsCsvAdapter {
     }
 
     fun encode(accounts: List<PlatformCsvAccount>, allowedPlatforms: Set<String>? = null): String {
-        validate(accounts, allowedPlatforms)
+        validate(accounts, allowedPlatforms, requireDeviceIdentity = true)
         return buildString {
             append(header.joinToString(",") { encodeCell(it) }).append("\r\n")
             accounts.forEach { row ->
@@ -117,7 +117,11 @@ object PlatformAccountsCsvAdapter {
         }
     }
 
-    private fun validate(accounts: List<PlatformCsvAccount>, allowedPlatforms: Set<String>?) {
+    private fun validate(
+        accounts: List<PlatformCsvAccount>,
+        allowedPlatforms: Set<String>?,
+        requireDeviceIdentity: Boolean = false
+    ) {
         require(accounts.size <= 100) { "accounts.csv 最多支持 100 个账号。" }
         val ids = mutableSetOf<String>()
         val credentials = mutableSetOf<String>()
@@ -146,6 +150,13 @@ object PlatformAccountsCsvAdapter {
             if (row.enabled) {
                 require(row.credential.isNotBlank()) {
                     "启用账号「${row.name.ifBlank { row.accountId }}」尚未获取凭据。"
+                }
+                if (requireDeviceIdentity) {
+                    require(row.deviceManufacturer.isNotBlank() &&
+                        row.deviceModel.isNotBlank() &&
+                        row.androidVersion.isNotBlank()) {
+                        "账号「${row.name.ifBlank { row.accountId }}」缺少 CSV 设备身份（手机厂商、手机型号或 Android 版本）。请重新登录该账号后再更新云函数。"
+                    }
                 }
                 if (row.platform == AccountStore.MIYOUSHE_CN) {
                     require(row.stuid.isNotBlank() && row.stoken.isNotBlank() && row.mid.isNotBlank()) {
