@@ -10,8 +10,8 @@ android {
         applicationId = "com.ruhui.hoyocookiemanager"
         minSdk = 28
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.3.5"
+        versionCode = 10
+        versionName = "1.3.6"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
