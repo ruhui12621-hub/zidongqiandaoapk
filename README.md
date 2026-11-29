@@ -1,42 +1,82 @@
-# HoYoLAB Cookie Manager
+# 自动签到 APK
 
-Android app for HoYoLAB and Skland login, with direct Huawei FunctionGraph deployment.
+一款用于管理 HoYoLAB（米游社国际版）和森空岛账号的 Android 应用，支持将签到云函数一键部署到华为云函数工作流（FunctionGraph）。
 
-## Download
+## 下载应用
 
-[**Download the latest APK**](https://github.com/ruhui12621-hub/zidongqiandaoapk/releases/tag/debug-latest) — this page is automatically updated after each successful build on `main`.
+<https://github.com/ruhui12621-hub/zidongqiandaoapk/releases/tag/debug-latest>
 
-## Build
+**[点击下载最新版 APK](https://github.com/ruhui12621-hub/zidongqiandaoapk/releases/tag/debug-latest)**
 
-Open the project in Android Studio and run `:app:assembleDebug`, or use GitHub Actions (**Build Android APK**).
+下载页面会在 `main` 分支的 APK 构建成功后自动更新。请优先从此处获取最新版本。
 
-The APK build workflow automatically downloads the latest sanitized HoYoLAB and Skland ZIP packages from the cloud-functions repository and bundles them into the APK. The app does not download function packages at runtime.
+## 功能说明
 
-## Deployment
+- 管理 HoYoLAB 和森空岛账号及对应的游戏签到配置。
+- 在应用内完成登录信息获取和保存。
+- 将内置的云函数程序部署或更新到华为云。
+- 查看账号签到结果及云函数运行日志。
+- 对账号和凭据进行本地保护，避免将敏感信息写入代码仓库。
 
-- Log in to HoYoLAB in the embedded WebView. The current Cookie is inserted into `config/config.yaml` before upload.
-- Open the Skland page, paste the Token JSON from the Skland token page, and let the app parse and save the Token. The Token is encrypted at rest with Android Keystore and injected into `code/INPUT_HYPERGRYPH_TOKEN.txt` at deployment time.
-- Log in to Huawei Cloud and tap **一键部署 / 更新云函数**. The app creates either fixed function if it does not exist, otherwise it updates its code. Function names are internal constants and are not shown in the UI.
-- The built-in FunctionGraph functions use Python 3.10. The HoYoLAB handler is `index.main_handler`; the Skland handler is `index.handler`.
-- No existing cloud ZIP is downloaded or merged. Each deployment starts from the two packages bundled in the APK, then injects the latest local credentials.
+## 使用与部署
 
-## Security
+### 1. HoYoLAB 账号
 
-- Huawei Cloud AK/SK are kept in the encrypted local credential vault.
-- HoYoLAB Cookie remains in the WebView cookie store and is sent only as part of the HoYoLAB deployment package.
-- Skland Token is encrypted at rest with Android Keystore.
-- Never commit real Cookies, Tokens, push credentials, passwords, or Huawei Cloud AK/SK.
-## Cloud-first account restore
+- 在应用内打开 HoYoLAB 登录页面并完成登录。
+- 应用从内置网页的 Cookie 存储中读取当前登录 Cookie。
+- 部署时，应用会将 Cookie 写入云函数配置文件 `config/config.yaml`，再上传部署。
 
-- On app startup, when saved Huawei Cloud credentials are available, the app queries the configured FunctionGraph region and reads the existing HoYoLAB and Skland function packages before allowing account changes.
-- FunctionGraph ZIP responses are read from Base64 `func_code.file` when present, or downloaded from Huawei's temporary HTTPS `func_code.link` when the file field is empty. Downloads are size-limited and ZIP-validated.
-- Authentication, network, missing code payload, malformed ZIP, or missing expected config-file errors are treated as sync failures, never as proof that no previous cloud configuration exists. Account changes remain locked in that state.
-- Only a successful query confirming that both configured functions do not exist is treated as a first-time empty cloud state.
-- Existing-cloud multi-account add/delete write-back and read-after-write verification are not yet enabled; local-only destructive changes remain blocked.
+### 2. 森空岛账号
+
+- 打开森空岛相关页面。
+- 粘贴森空岛 Token 页面提供的 Token JSON。
+- 应用解析并保存 Token。Token 在本地使用 Android Keystore 加密保存。
+- 部署时，应用将 Token 注入云函数文件 `code/INPUT_HYPERGRYPH_TOKEN.txt`。
+
+### 3. 部署到华为云
+
+- 在应用内登录华为云，并填写所需的访问凭据。
+- 点击 **一键部署 / 更新云函数**。
+- 如果对应云函数尚不存在，应用会创建云函数；如果已经存在，则更新其代码。
+- 云函数名称由程序内部统一管理，不需要在界面中手动填写。
+- 内置云函数使用 Python 3.10 运行环境。HoYoLAB 入口为 `index.main_handler`，森空岛入口为 `index.handler`。
+- 每次部署均以 APK 内置的云函数程序包为基础，再注入当前本地凭据；不会下载旧云端 ZIP 并与新程序包合并。
+
+## 构建说明
+
+可以使用 Android Studio 打开项目并执行：
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+也可以在 GitHub 仓库的 **Actions（自动化工作流）** 中运行 **Build Android APK**。
+
+APK 构建工作流会自动从云函数仓库获取最新的 HoYoLAB 和森空岛净化版 ZIP 程序包，并将其打包进 APK。应用运行时不需要再从网络下载云函数程序包。
+
+## 安全与凭据保护
+
+- 华为云 AK/SK 使用应用本地的加密凭据库保存。
+- HoYoLAB Cookie 保留在应用内网页的 Cookie 存储中，仅在部署 HoYoLAB 云函数时写入部署程序包。
+- 森空岛 Token 使用 Android Keystore 加密后保存在本地。
+- 请勿将真实 Cookie、Token、推送凭据、密码或华为云 AK/SK 提交到代码仓库。
+
+## 云端优先恢复与账号变更保护
+
+- 应用启动时，如果本地已有华为云凭据，会查询配置区域中的 FunctionGraph，并读取现有 HoYoLAB 与森空岛云函数程序包，然后再允许进行账号变更。
+- 获取云函数 ZIP 时，优先读取华为云返回的 Base64 编码 `func_code.file`；该字段为空时，则通过华为云提供的临时 HTTPS 地址 `func_code.link` 下载。下载过程有大小限制，并会验证 ZIP 文件格式。
+- 如果发生身份验证失败、网络错误、云端程序包内容缺失、ZIP 格式错误或预期配置文件缺失，应用会将其视为同步失败，而不会误判为云端没有旧配置。在这种情况下，账号变更会保持锁定。
+- 只有在成功查询并确认两个已配置的云函数都不存在时，才会将云端状态视为首次使用的空状态。
+- 现阶段尚未启用已有云端多账号配置的新增、删除及写回后重新读取验证；在这些能力完成前，应用会阻止可能造成数据丢失的本地单方面破坏性变更。
 
 ## 请求保护
 
-- 同一账号凭据在账号 CSV 中不允许重复配置，避免同一凭据被重复执行。
-- HoYoLAB 请求关闭传输层自动重试；明确认证失效时停止该账号后续游戏请求。
-- Cookie/Token 刷新仅在接口明确返回认证失效时进行，且最多尝试一次；签到状态已确认完成时不再发送奖励查询或签到提交。
-- 不依赖 LTS 历史日志进行 48 小时跨运行有效性判断；LTS 仅保留原有日志记录用途。
+- 同一账号凭据不允许在账号 CSV 中重复配置，避免同一凭据被重复执行。
+- HoYoLAB 请求关闭传输层自动重试；明确确认认证失效后，停止该账号后续游戏请求。
+- 只有接口明确返回认证失效时，才会尝试刷新 Cookie 或 Token，且最多尝试一次。
+- 如果签到状态已经确认完成，不再额外发送奖励查询或签到提交请求。
+- 不依赖 LTS 历史日志进行跨运行的 48 小时有效性判断；LTS 仅用于保留原有运行日志。
+
+---
+
+本项目主要面向个人使用。使用前请妥善保管华为云访问凭据及各平台登录信息。
