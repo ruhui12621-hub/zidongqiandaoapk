@@ -733,6 +733,7 @@ open class HuaweiCloudActivity : Activity() {
                 fun gameLogLines(
                     accountId: String,
                     gameKey: String,
+                    selectedGames: Set<String>,
                     displayName: String,
                     aliases: List<String>,
                     source: List<String>
@@ -742,14 +743,29 @@ open class HuaweiCloudActivity : Activity() {
                         it.contains("[签到结果][account_id=$accountId][game=$gameKey]")
                     }
                     if (structured.isNotEmpty()) return structured
+
+                    // Backward compatibility: older cloud packages placed reward summaries
+                    // before the game heading and tagged both lines as [其他].
+                    val allKnownGames = (GameCatalog.hoyolabCn + GameCatalog.skland).distinctBy { it.key }
+                    val detectedGames = allKnownGames.filter { candidate ->
+                        val terms = (listOf(GameCatalog.label(candidate.key)) + GameCatalog.aliases(candidate.key)).distinct()
+                        source.any { line -> terms.any { term -> line.contains(term, true) } }
+                    }.map { it.key }.toSet()
+                    val rewardBelongsToThisGame = detectedGames == setOf(gameKey) ||
+                        (detectedGames.isEmpty() && selectedGames == setOf(gameKey))
+                    val legacyRewardLines = if (rewardBelongsToThisGame) {
+                        source.filter(::isRewardResult)
+                    } else emptyList()
+
                     // Compatibility with older cloud packages that emitted display-name tags.
                     val tagged = source.filter { it.contains("[签到结果][$displayName]") }
-                    if (tagged.isNotEmpty()) return tagged
+                    if (tagged.isNotEmpty()) return (tagged + legacyRewardLines).distinct()
                     val searchTerms = (listOf(displayName) + aliases).distinct()
-                    return source.filter { line ->
+                    val named = source.filter { line ->
                         searchTerms.any { term -> line.contains(term, true) } &&
                             !line.contains("正在进行「$displayName」签到")
                     }
+                    return (named + legacyRewardLines).distinct()
                 }
 
                 for ((platform, _) in bindings) {
@@ -808,7 +824,7 @@ open class HuaweiCloudActivity : Activity() {
                         }
                         val perGame = linkedMapOf<String, String>()
                         for (game in account.games) {
-                            val lines = gameLogLines(account.id, game, GameCatalog.label(game), GameCatalog.aliases(game), matched)
+                            val lines = gameLogLines(account.id, game, account.games, GameCatalog.label(game), GameCatalog.aliases(game), matched)
                             perGame[game] = lines.firstOrNull(::isOutcome)?.let(::outcome)
                                 ?: accountFailureLine?.let(::outcome)
                                 ?: "unknown"
@@ -823,7 +839,7 @@ open class HuaweiCloudActivity : Activity() {
                         statuses[account.id] = accountStatus
                         val gameDetails = JSONObject()
                         for (game in account.games) {
-                            val lines = gameLogLines(account.id, game, GameCatalog.label(game), GameCatalog.aliases(game), matched)
+                            val lines = gameLogLines(account.id, game, account.games, GameCatalog.label(game), GameCatalog.aliases(game), matched)
                             val outcomeLine = lines.firstOrNull(::isOutcome)
                             gameDetails.put(game, JSONObject()
                                 .put("status", when (perGame[game]) {
