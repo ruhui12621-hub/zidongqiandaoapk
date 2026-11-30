@@ -25,6 +25,11 @@ class HtmlMainActivity : HuaweiCloudActivity() {
     private var todayDetails: Map<String, String> = emptyMap()
     private var todaySummary = "等待读取今日签到状态"
     private var todayQuerying = false
+    // LTS logs can arrive after the first query (for example, after the daily check-in).
+    // Re-query on a later foreground resume instead of treating any non-empty status map
+    // as a permanent cache. Manual refresh and login/deployment callbacks remain forced.
+    private var todayLastQueryElapsedMs = 0L
+    private val todayStatusCacheTtlMs = 2 * 60 * 1000L
     private var pageReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,10 +122,13 @@ class HtmlMainActivity : HuaweiCloudActivity() {
 
     private fun refreshTodayStatuses(force: Boolean = true) {
         if (todayQuerying) return
-        if (!force && todayStatuses.isNotEmpty()) return
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (!force && todayLastQueryElapsedMs > 0L &&
+            nowElapsed - todayLastQueryElapsedMs < todayStatusCacheTtlMs) return
         val sync = CloudAccountSyncState.get(this)
         if (sync != CloudAccountSyncState.SYNCED && sync != CloudAccountSyncState.EMPTY_CONFIRMED && !HuaweiCloudSession.isLoggedIn()) return
         todayQuerying = true
+        todayLastQueryElapsedMs = nowElapsed
         todaySummary = "正在读取今天的 FunctionGraph 运行日志…"
         AppMessageBus.post(this, AppMessageBus.HOYOLAB, "今日签到信息读取开始",
             "正在从华为云 FunctionGraph / LTS 下载并分析今天的运行日志。", null)
