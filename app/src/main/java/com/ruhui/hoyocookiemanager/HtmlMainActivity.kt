@@ -220,7 +220,16 @@ class HtmlMainActivity : HuaweiCloudActivity() {
         }
 
         @JavascriptInterface fun openAccount(id: String) {
-            runOnUiThread { selectedAccountId = id; pushState() }
+            runOnUiThread {
+                // Enforce the startup credential gate natively as well as in React.
+                if (runCatching { AndroidCredentialVault(this@HtmlMainActivity).latest() }.getOrNull() == null) {
+                    selectedAccountId = null
+                    pushState()
+                    return@runOnUiThread
+                }
+                selectedAccountId = id
+                pushState()
+            }
         }
         @JavascriptInterface fun backToHome() {
             // This bridge only synchronizes native back-button state.
@@ -235,6 +244,7 @@ class HtmlMainActivity : HuaweiCloudActivity() {
 
         @JavascriptInterface fun openLogin(id: String) {
             runOnUiThread {
+                if (runCatching { AndroidCredentialVault(this@HtmlMainActivity).latest() }.getOrNull() == null) return@runOnUiThread
                 val account = AccountStore(this@HtmlMainActivity).find(id) ?: return@runOnUiThread
                 if (account.platform == AccountStore.HOYOLAB || account.platform == AccountStore.MIYOUSHE_CN) {
                     HuaweiCloudSession.clearPendingHoyoCookie()
