@@ -48,6 +48,9 @@ export default function App() {
   const [state, setState] = useState<AnyState>({ accounts: [], syncState: "unknown", canAddAccount: false });
   const lastStateRef = useRef("");
   const [page, setPage] = useState("home");
+  const [startupReady, setStartupReady] = useState(false);
+  const nativeStateReadyRef = useRef(false);
+  const previousCloudCredentialsSavedRef = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTodayId, setSelectedTodayId] = useState<string | null>(null);
   const [modal, setModal] = useState<"add" | null>(null);
@@ -83,6 +86,23 @@ export default function App() {
     const snapshot = JSON.stringify(next);
     if (snapshot === lastStateRef.current) return;
     lastStateRef.current = snapshot;
+    const credentialsSaved = !!next.cloudCredentialsSaved;
+    if (!nativeStateReadyRef.current) {
+      nativeStateReadyRef.current = true;
+      previousCloudCredentialsSavedRef.current = credentialsSaved;
+      // Do not expose the account UI until the native credential vault has
+      // been checked. A first launch without saved AK/SK starts on cloud login.
+      setPage(credentialsSaved ? "home" : "cloud");
+      setStartupReady(true);
+    } else {
+      if (!credentialsSaved) {
+        // Keep the account area locked until AK/SK have been successfully saved.
+        setPage("cloud");
+      } else if (!previousCloudCredentialsSavedRef.current) {
+        setPage("home");
+      }
+      previousCloudCredentialsSavedRef.current = credentialsSaved;
+    }
     setState(next);
     if (Object.prototype.hasOwnProperty.call(next, "selectedAccountId")) {
       setSelectedId(next.selectedAccountId || null);
@@ -133,7 +153,10 @@ export default function App() {
     if (modal) { closeModal(); return; }
     if (selectedTodayId) { setSelectedTodayId(null); setPage("home"); return; }
     if (selectedId) { setSelectedId(null); setPage("home"); callNative("backToHome"); return; }
-    if (page !== "home") { setPage("home"); return; }
+    if (page !== "home") {
+      if (!state.cloudCredentialsSaved) { notify("请先连接并保存华为云 AK/SK"); return; }
+      setPage("home"); return;
+    }
     notify("再按一次可退出应用");
   };
   useEffect(() => {
@@ -431,6 +454,12 @@ export default function App() {
 
 
 
+  if (!startupReady) {
+    return <div className="app-shell startup-gate">
+      <main className="main-content startup-loading"><span className="loading-mark"><LoaderCircle className="spin" size={22}/></span><strong>正在检查华为云凭据</strong><p>请稍候…</p></main>
+    </div>;
+  }
+
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand-mark"><CalendarCheck size={19}/></div>
@@ -440,7 +469,7 @@ export default function App() {
     <main className="main-content">
       {page === "cloud" ? renderCloud() : selectedTodayId ? renderTodayDetail() : selectedId ? renderDetail() : renderHome()}
     </main>
-    {!selectedId && !selectedTodayId && <nav className="bottom-nav">
+    {state.cloudCredentialsSaved && !selectedId && !selectedTodayId && <nav className="bottom-nav">
       <button className={page === "home" ? "active" : ""} onClick={() => setPage("home")}><Users size={19}/><span>账号</span></button>
       <button className={page === "cloud" ? "active" : ""} onClick={() => setPage("cloud")}><Cloud size={19}/><span>华为云</span></button>
     </nav>}
