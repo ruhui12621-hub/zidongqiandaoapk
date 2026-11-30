@@ -730,6 +730,20 @@ open class HuaweiCloudActivity : Activity() {
                     else -> "unknown"
                 }
 
+                // New cloud-function versions emit a compact account-level result
+                // separately from the legacy per-game [签到结果] records.
+                fun accountOutcome(line: String): String? {
+                    val label = Regex("""\\[状态=([^\\]]+)\\]""").find(line)?.groupValues?.getOrNull(1)
+                        ?: return null
+                    return when (label.trim()) {
+                        "成功" -> "success"
+                        "失败", "需要验证" -> "failed"
+                        "跳过" -> "skipped"
+                        "状态未知" -> "unknown"
+                        else -> null
+                    }
+                }
+
                 fun gameLogLines(
                     accountId: String,
                     gameKey: String,
@@ -819,7 +833,8 @@ open class HuaweiCloudActivity : Activity() {
                         // are not discarded before per-game matching.
                         val accountTag = "[account_id=${account.id}]"
                         val accountTaggedLogs = platformLogs.filter { line ->
-                            line.contains("[签到结果]") && line.contains(accountTag)
+                            (line.contains("[签到结果]") || line.contains("[账号结果]")) &&
+                                line.contains(accountTag)
                         }
                         val matched = when {
                             accountTaggedLogs.isNotEmpty() -> accountTaggedLogs
@@ -840,17 +855,27 @@ open class HuaweiCloudActivity : Activity() {
                                 line.contains("[签到结果][其他]") || line.contains("[账号异常]")) &&
                                 !isRewardResult(line)
                         }
+                        val accountResultLine = matched.firstOrNull { line ->
+                            line.contains("[账号结果]") && line.contains(accountTag)
+                        }
+                        val accountResultOutcome = accountResultLine?.let(::accountOutcome)
                         val perGame = linkedMapOf<String, String>()
                         for (game in account.games) {
                             val lines = gameLogLines(account.id, game, account.games, GameCatalog.label(game), GameCatalog.aliases(game), matched)
                             perGame[game] = lines.firstOrNull(::isOutcome)?.let(::outcome)
                                 ?: accountFailureLine?.let(::outcome)
+                                // Account-level status is safe as a game fallback only
+                                // when exactly one game is enabled for this account.
+                                ?: accountResultOutcome?.takeIf { account.games.size == 1 }
                                 ?: "unknown"
                         }
                         gameStatuses[account.id] = perGame
                         val accountStatus = when {
                             perGame.values.any { it == "failed" } -> "今日签到失败"
                             perGame.values.any { it == "success" } -> "今日签到成功"
+                            accountResultOutcome == "success" -> "今日签到成功"
+                            accountResultOutcome == "failed" -> "今日签到失败"
+                            accountResultOutcome == "skipped" -> "今日签到跳过"
                             perGame.isNotEmpty() -> "今日状态未知"
                             else -> "未配置"
                         }
@@ -872,7 +897,10 @@ open class HuaweiCloudActivity : Activity() {
                         }
                         details[account.id] = JSONObject()
                             .put("status", accountStatus)
-                            .put("reason", "日志仅从账号所属平台绑定的独立云函数读取；没有明确结果时显示未知。")
+                            .put("accountResultLine", accountResultLine.orEmpty())
+                            .put("reason", if (accountResultLine != null)
+                                "已读取云函数输出的账号级结果；多游戏账号仍分别要求游戏级日志，不会把账号总状态冒充为每个游戏的结果。"
+                            else "日志仅从账号所属平台绑定的独立云函数读取；没有明确结果时显示未知。")
                             .put("games", gameDetails)
                             .put("logGroupName", logResults[platform]?.groupName.orEmpty())
                             .put("logStreamName", logResults[platform]?.streamName.orEmpty())
