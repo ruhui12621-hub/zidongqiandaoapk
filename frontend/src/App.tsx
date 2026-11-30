@@ -467,7 +467,7 @@ export default function App() {
       {(selectedId || selectedTodayId) && <button className="icon-button header-back" onClick={goBack} aria-label="返回"><ArrowLeft size={18}/></button>}
     </header>
     <main className="main-content">
-      {page === "cloud" ? renderCloud() : selectedTodayId ? renderTodayDetail() : selectedId ? renderDetail() : renderHome()}
+      {!state.cloudCredentialsSaved || page === "cloud" ? renderCloud() : selectedTodayId ? renderTodayDetail() : selectedId ? renderDetail() : renderHome()}
     </main>
     {state.cloudCredentialsSaved && !selectedId && !selectedTodayId && <nav className="bottom-nav">
       <button className={page === "home" ? "active" : ""} onClick={() => setPage("home")}><Users size={19}/><span>账号</span></button>
