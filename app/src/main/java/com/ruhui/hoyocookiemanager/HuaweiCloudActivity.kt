@@ -813,8 +813,13 @@ open class HuaweiCloudActivity : Activity() {
                     // This account receives logs from exactly one platform-bound function.
                     val platformLogs = logResults.getValue(platform)!!.logs
                     for (account in platformAccounts) {
-                        val accountTaggedLogs = platformLogs.filter {
-                            it.contains("[签到结果][account_id=${account.id}]")
+                        // The structured tag order is not stable across cloud-package
+                        // revisions. Match the account marker independently from the
+                        // record prefix so reversed [game=...][account_id=...] logs
+                        // are not discarded before per-game matching.
+                        val accountTag = "[account_id=${account.id}]"
+                        val accountTaggedLogs = platformLogs.filter { line ->
+                            line.contains("[签到结果]") && line.contains(accountTag)
                         }
                         val matched = when {
                             accountTaggedLogs.isNotEmpty() -> accountTaggedLogs
@@ -829,10 +834,11 @@ open class HuaweiCloudActivity : Activity() {
                                 } }
                             }
                         }
-                        val accountFailureLine = matched.firstOrNull {
-                            (it.contains("[签到结果][account_id=${account.id}][其他]") ||
-                                it.contains("[签到结果][其他]") || it.contains("[账号异常]")) &&
-                                !isRewardResult(it)
+                        val accountFailureLine = matched.firstOrNull { line ->
+                            ((line.contains("[签到结果]") &&
+                                line.contains(accountTag) && line.contains("[其他]")) ||
+                                line.contains("[签到结果][其他]") || line.contains("[账号异常]")) &&
+                                !isRewardResult(line)
                         }
                         val perGame = linkedMapOf<String, String>()
                         for (game in account.games) {
