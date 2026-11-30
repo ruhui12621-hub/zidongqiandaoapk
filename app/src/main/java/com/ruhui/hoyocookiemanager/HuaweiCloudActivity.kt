@@ -739,8 +739,16 @@ open class HuaweiCloudActivity : Activity() {
                     source: List<String>
                 ): List<String> {
                     // New structured records are authoritative and independent of localized labels.
-                    val structured = source.filter {
-                        it.contains("[签到结果][account_id=$accountId][game=$gameKey]")
+                    // Structured tags may be emitted in either order by different
+                    // cloud-package revisions. Match the account and game tokens
+                    // independently, while keeping both mandatory to prevent cross-game
+                    // or cross-account attribution.
+                    val accountTag = "[account_id=$accountId]"
+                    val gameTag = "[game=$gameKey]"
+                    val structured = source.filter { line ->
+                        line.contains("[签到结果]") &&
+                            line.contains(accountTag) &&
+                            line.contains(gameTag)
                     }
                     if (structured.isNotEmpty()) return structured
 
@@ -751,6 +759,10 @@ open class HuaweiCloudActivity : Activity() {
                         val terms = (listOf(GameCatalog.label(candidate.key)) + GameCatalog.aliases(candidate.key)).distinct()
                         source.any { line -> terms.any { term -> line.contains(term, true) } }
                     }.map { it.key }.toSet()
+                    // Legacy reward-only lines have no reliable game identity.
+                    // Attribute them only when the log stream identifies exactly one
+                    // game, or the account has exactly one selected game and the stream
+                    // contains no game heading. Never guess in a multi-game account.
                     val rewardBelongsToThisGame = detectedGames == setOf(gameKey) ||
                         (detectedGames.isEmpty() && selectedGames == setOf(gameKey))
                     val legacyRewardLines = if (rewardBelongsToThisGame) {
