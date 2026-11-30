@@ -733,7 +733,7 @@ open class HuaweiCloudActivity : Activity() {
                 // New cloud-function versions emit a compact account-level result
                 // separately from the legacy per-game [签到结果] records.
                 fun accountOutcome(line: String): String? {
-                    val label = Regex("""\\[状态=([^\\]]+)\\]""").find(line)?.groupValues?.getOrNull(1)
+                    val label = Regex("""\[状态=([^\]]+)\]""").find(line)?.groupValues?.getOrNull(1)
                         ?: return null
                     return when (label.trim()) {
                         "成功" -> "success"
