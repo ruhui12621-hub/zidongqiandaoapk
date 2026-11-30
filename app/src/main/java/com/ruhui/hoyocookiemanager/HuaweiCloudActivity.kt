@@ -836,8 +836,26 @@ open class HuaweiCloudActivity : Activity() {
                             (line.contains("[签到结果]") || line.contains("[账号结果]")) &&
                                 line.contains(accountTag)
                         }
+                        // Raw check-in output is deliberately emitted between account-scoped
+                        // boundary markers. Those lines do not repeat account_id, so retain
+                        // the complete block by its markers instead of dropping the actual
+                        // game names/reward messages during account filtering.
+                        val rawStart = "[原始返回开始]$accountTag"
+                        val rawEnd = "[原始返回结束]$accountTag"
+                        val boundaryIndices = platformLogs.indices.filter { index ->
+                            platformLogs[index].contains(rawStart) || platformLogs[index].contains(rawEnd)
+                        }
+                        val rawAccountLogs = mutableListOf<String>()
+                        boundaryIndices.zipWithNext().forEach { (left, right) ->
+                            val leftLine = platformLogs[left]
+                            val rightLine = platformLogs[right]
+                            val isPair = (leftLine.contains(rawStart) && rightLine.contains(rawEnd)) ||
+                                (leftLine.contains(rawEnd) && rightLine.contains(rawStart))
+                            if (isPair) rawAccountLogs.addAll(platformLogs.subList(left, right + 1))
+                        }
                         val matched = when {
-                            accountTaggedLogs.isNotEmpty() -> accountTaggedLogs
+                            accountTaggedLogs.isNotEmpty() || rawAccountLogs.isNotEmpty() ->
+                                (accountTaggedLogs + rawAccountLogs).distinct()
                             platformAccounts.size == 1 -> platformLogs
                             else -> {
                                 val ids = listOfNotNull(account.id, account.platformUserId, account.name)
